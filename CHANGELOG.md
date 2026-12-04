@@ -12,6 +12,7 @@ All notable changes to this project will be documented in this file. See [conven
 ### Documentation
 
 - include mime_actor in an abstract controller on ActionController::Metal ([#115](https://github.com/ryancyq/mime_actor/issues/115)) - ([5ed4a6a](https://github.com/ryancyq/mime_actor/commit/5ed4a6aa24d5ecb6acacfe2100df2654fcad528e)) - Ryan Chang
+- correct the readme and comparison examples - ([4dacd94](https://github.com/ryancyq/mime_actor/commit/4dacd94457eb29219bb057a2f795de0616beddea)) - Ryan Chang
 
 ### Refactoring
 
