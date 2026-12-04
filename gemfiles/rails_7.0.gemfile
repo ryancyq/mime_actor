@@ -9,6 +9,10 @@ gem "activesupport", "~> 7.0.0"
 gem "json", "< 3"
 
 group :development, :test do
+  gem "benchmark"
+  gem "bigdecimal"
+  gem "logger"
+  gem "mutex_m"
   gem "rails", "~> 7.0.0"
   gem "rake", ">= 11.0"
   gem "rexml", ">= 3.3.9"

@@ -17,6 +17,13 @@
 
     group :development, :test do
       gem "rails", "~> #{rails_version}"
+      # dropped from the default gems by newer rubies, not declared by these rails
+      if rails_version < "7.1"
+        gem "benchmark"
+        gem "bigdecimal"
+        gem "logger"
+        gem "mutex_m"
+      end
     end
   end
 end
