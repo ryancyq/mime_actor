@@ -75,16 +75,15 @@ end
 class EventsController < ActionController::Base
   include MimeActor::Action
 
-  act_before -> { @events = Event.all }, action: :index
+  act_before -> { @event_categories = EventCategory.all }, action: :index, format: :html
 
-  # dynamically defines the action method for the given actions
   act_on_action :index, format: %i[html json]
 
   act_after :render_index_html, action: :index, format: :html
   act_after -> { render json: @events }, action: :index, format: :json
 
   def index
-    @event_categories = EventCategory.all
+    @events = Event.all
   end
   
   def render_index_html
@@ -147,11 +146,11 @@ class EventsController < ActionController::Base
 
   act_before :load_event, action: %i[show update]
 
-  act_on_action :show, :update, format: :html
-  act_on_action :show, :update, format: :json, with: -> { render json: @event } # render json using #as_json
+  act_on_action :show, :update, format: %i[html json]
 
   act_after :render_show_html, action: :show, format: :html
   act_after :redirect_to_show, action: :update, format: :html
+  act_after -> { render json: @event }, format: :json # render json using #as_json
 
   rescue_act_from ActiveRecord::RecordNotFound, format: :json, with: :handle_json_error
   rescue_act_from ActiveRecord::RecordNotFound, format: :html, action: :show do
@@ -168,6 +167,10 @@ class EventsController < ActionController::Base
   end
 
   private
+
+  def load_event
+    @event = Event.find(params.require(:event_id))
+  end
 
   def render_show_html
     render :show # render html using @event

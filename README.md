@@ -3,7 +3,6 @@
 [![Version][rubygems_badge]][rubygems]
 [![CI][ci_badge]][ci_workflows]
 [![Coverage][coverage_badge]][coverage]
-[![Maintainability][maintainability_badge]][maintainability]
 
 Action processing with Callback + Rescue handlers for different MIME types in Rails.
 
@@ -27,6 +26,13 @@ end
 However, it can be a litte bit messy when some actions render more than a single MIME type with error handling for different MIME type. See [comparison][doc_comparison] to understand more.
 
 ## Usage
+
+Include `MimeActor::Action` in the controller, the examples below are written in its class body:
+```rb
+class EventsController < ActionController::Base
+  include MimeActor::Action
+end
+```
 
 **Mime Actor** allows you to do something like:
 
@@ -175,14 +181,14 @@ The above is equivalent to the following:
 
   def handle_not_found_error(error)
     respond_to do |format|
-      format.html { redirect_to "/events" }
+      format.html { action_name == "show" ? redirect_to("/events") : raise(error) }
       format.json { handle_json_error(error) }
     end
   end
 
   def handle_not_saved_error(error)
     respond_to do |format|
-      format.html { render :edit }
+      format.html { action_name == "update" ? render(:edit) : raise(error) }
       format.json { handle_json_error(error) }
     end
   end
@@ -211,7 +217,7 @@ Including `MimeActor::Action` adds `before_action :negotiate_act_format` where t
 The gem imposes the following:
 
 - An `act_before` halts the act when it responds (`render`, `redirect_to`, `head`), like `before_action`, or when it throws `:abort`. The remaining act callbacks and the action are skipped. A halt without a response still gets the default render (step 5), which renders the template of the action if there is one.
-- `rescue_act_from` rescues the errors raised by the act (step 4). Other errors go to `rescue_from`, where `act_format` can be read.
+- `rescue_act_from` rescues the errors raised by the act (step 4). The errors it does not rescue, and those raised outside the act, go to `rescue_from`, where `act_format` can be read.
 - `act_action` and `act_format` are private readers, set from the negotiation until the end of the request, `nil` before it or for an action not declared.
 - An act handler (a `with:` method, Proc or block) is called without arguments, it reads `act_action`/`act_format` instead. A rescue handler is called with the error unless it takes no arguments, like `rescue_from`.
 - `request.format` is left as Rails sets it, `act_format` is the negotiated format. To expose it as `request.format`, set it in a `before_action` declared after the `include`, it also changes `params[:format]`:
@@ -256,8 +262,7 @@ end
 - Action customisation for [ActionController][doc_action_controller] per MIME type
 - Customisation are deduplicated automatically when configured multiple times
 - Flexible rescue handler definition for the combination of Action/MIME type or both
-- Built on top of [ActionController::Metal::MimeResponds][doc_action_controller_mime_responds]
-- Fully compatible with other [ActionController][doc_action_controller] functionalities 
+- Built on top of [ActionController::MimeResponds][doc_action_controller_mime_responds]
 
 ## Documentation
 
@@ -285,7 +290,7 @@ gem install mime_actor
 
 After checking out the repo, run `bin/setup` to install dependencies. Then, run `bundle exec rake spec` to run the tests. You can also run `bin/console` for an interactive prompt that will allow you to experiment.
 
-To install this gem onto your local machine, run `bundle exec rake install`. To release a new version, update the version number in `version.rb`, and then run `bundle exec rake release`, which will create a git tag for the version, push git commits and the created tag, and push the `.gem` file to [rubygems.org](https://rubygems.org).
+To install this gem onto your local machine, run `bundle exec rake install`. To release a new version, update the version number in `version.rb` and merge it to `main`, the release workflow runs the tests and pushes the `.gem` file to [rubygems.org](https://rubygems.org).
 
 ## License
 Please see [LICENSE](https://github.com/ryancyq/mime_actor/blob/main/LICENSE) for licensing details.
@@ -300,8 +305,6 @@ Bug reports and pull requests are welcome on GitHub at [https://github.com/ryanc
 [ci_workflows]: https://github.com/ryancyq/mime_actor/actions/workflows/ci.yml
 [coverage_badge]: https://codecov.io/gh/ryancyq/mime_actor/graph/badge.svg?token=4C091RHXC3
 [coverage]: https://codecov.io/gh/ryancyq/mime_actor
-[maintainability_badge]: https://api.codeclimate.com/v1/badges/06689606dc3f3945dc1b/maintainability
-[maintainability]: https://codeclimate.com/github/ryancyq/mime_actor/maintainability
 
 [doc_mime_actor]: https://rubydoc.info/gems/mime_actor
 [doc_action_controller]: https://rubydoc.info/gems/actionpack/ActionController/Metal
