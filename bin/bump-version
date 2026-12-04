@@ -1,0 +1,35 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+# Usage: bin/bump-version <version>
+#
+# Sets the gem version, and the mime_actor version recorded in the lockfiles.
+
+require_relative "../lib/mime_actor/version"
+
+version = ARGV[0].to_s
+match = version.match(%r{\A(\d+)\.(\d+)\.(\d+)(?:\.(\w+))?\z})
+abort "Usage: #{$PROGRAM_NAME} <major.minor.build[.pre]>" unless match
+
+current = MimeActor.version
+abort "#{version} is not newer than #{current}" unless Gem::Version.new(version) > MimeActor.gem_version
+
+root = File.expand_path("..", __dir__)
+major, minor, build, pre = match.captures
+
+version_file = File.join(root, "lib/mime_actor/version.rb")
+source = File.read(version_file)
+{ "MAJOR" => major, "MINOR" => minor, "BUILD" => build, "PRE" => pre ? pre.dump : "nil" }.each do |name, value|
+  source = source.sub(%r{^(\s*#{name}\s*=\s*).*$}) { "#{Regexp.last_match(1)}#{value}" }
+end
+File.write(version_file, source)
+
+lockfiles = [File.join(root, "Gemfile.lock"), *Dir[File.join(root, "gemfiles/*.gemfile.lock")]]
+lockfiles.each do |lockfile|
+  locked = File.read(lockfile)
+  abort "mime_actor (#{current}) not found in #{lockfile}" unless locked.include?("mime_actor (#{current})")
+
+  File.write(lockfile, locked.sub("mime_actor (#{current})", "mime_actor (#{version})"))
+end
+
+puts version

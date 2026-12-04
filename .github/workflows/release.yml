@@ -1,27 +1,74 @@
-name: Release New Version
+name: Release
+run-name: Release mime_actor ${{ inputs.version }}
 
 on:
-  push:
-    branches: [main]
-    paths: ["lib/mime_actor/version.rb"]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version (e.g. 1.1.0)
+        required: true
+        type: string
+
+concurrency:
+  group: release
+  cancel-in-progress: false # never stop a release halfway through publishing
+
+env:
+  VERSION: ${{ inputs.version }}
 
 jobs:
   rubygems:
+    name: Publish mime_actor to RubyGems
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
       contents: write
       id-token: write
     environment: release
-    timeout-minutes: 3
-    
+    timeout-minutes: 5
+
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      # before the rubygems credentials exist
+      - uses: orhun/git-cliff-action@a9a95522b26fe6403f7bb24031f21fb573d0f5ff # v4.9.1
+        with:
+          config: cliff.toml
+          args: --tag v${{ env.VERSION }} v0.1.0..HEAD
+        env:
+          OUTPUT: CHANGELOG.md
+          GITHUB_REPO: ${{ github.repository }}
 
       - uses: ruby/setup-ruby@v1
         with:
-          ruby-version: "3"
+          ruby-version: "3.4"
           bundler-cache: true
 
+      - run: bin/bump-version "$VERSION"
       - run: bundle exec rake spec
+      - run: bundle exec rake build
 
-      - uses: ryancyq/bundle-release-gem@v1
+      - uses: rubygems/configure-rubygems-credentials@dc5a8d8553e6ee01fc26761a49e99e733d17954a # v2.1.0
+
+      # a rerun after a failed commit finds the gem already published
+      - run: |
+          if curl -sf "https://rubygems.org/api/v2/rubygems/mime_actor/versions/$VERSION.json" > /dev/null; then
+            echo "mime_actor $VERSION is already published"
+          else
+            gem push "pkg/mime_actor-$VERSION.gem"
+          fi
+
+      - uses: ryancyq/github-signed-commit@v1
+        env:
+          GH_TOKEN: ${{ github.token }}
+        with:
+          files: |
+            lib/mime_actor/version.rb
+            Gemfile.lock
+            gemfiles/*.gemfile.lock
+            CHANGELOG.md
+          commit-message: "release: ${{ env.VERSION }}"
+          tag: v${{ env.VERSION }}

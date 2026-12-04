@@ -290,7 +290,7 @@ gem install mime_actor
 
 After checking out the repo, run `bin/setup` to install dependencies. Then, run `bundle exec rake spec` to run the tests. You can also run `bin/console` for an interactive prompt that will allow you to experiment.
 
-To install this gem onto your local machine, run `bundle exec rake install`. To release a new version, update the version number in `version.rb` and merge it to `main`, the release workflow runs the tests and pushes the `.gem` file to [rubygems.org](https://rubygems.org).
+To install this gem onto your local machine, run `bundle exec rake install`. To release a new version, run the Release workflow on `main` with the version, it bumps the version, runs the tests, pushes the `.gem` file to [rubygems.org](https://rubygems.org), then commits the release with its tag.
 
 ## License
 Please see [LICENSE](https://github.com/ryancyq/mime_actor/blob/main/LICENSE) for licensing details.
