@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file. See [conventional commits](https://www.conventionalcommits.org/) for commit guidelines.
 
 ---
+## [Unreleased](https://github.com/ryancyq/mime_actor/tree/HEAD)
+
+### Bug Fixes
+
+- bump every locked mime_actor version in a lockfile - ([b7d1649](https://github.com/ryancyq/mime_actor/commit/b7d1649fd2ddc497103541e9d676ebbaa9297d1f)) - Ryan Chang
+
+---
 ## [1.1.0](https://github.com/ryancyq/mime_actor/compare/v1.0.1..v1.1.0) - 2026-12-05
 
 ### Bug Fixes
