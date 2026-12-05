@@ -29,7 +29,7 @@ lockfiles.each do |lockfile|
   locked = File.read(lockfile)
   abort "mime_actor (#{current}) not found in #{lockfile}" unless locked.include?("mime_actor (#{current})")
 
-  File.write(lockfile, locked.sub("mime_actor (#{current})", "mime_actor (#{version})"))
+  File.write(lockfile, locked.gsub("mime_actor (#{current})", "mime_actor (#{version})"))
 end
 
 puts version
