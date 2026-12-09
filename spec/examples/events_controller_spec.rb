@@ -38,11 +38,10 @@ RSpec.describe EventsController do
           let(:request_accept) { Mime[mime] }
 
           it "responds" do
-            expect(dispatch).to contain_exactly(
-              options.dig(:status, mime) || 200,
-              a_hash_including(%r{content-type}i => %r{#{mime}}),
-              kind_of(ActionDispatch::Response::RackBody)
-            )
+            dispatch
+            expect(action_response.status).to eq(options.dig(:status, mime) || 200)
+            expect(action_response.media_type).to eq Mime[mime].to_s
+            expect(action_response.body).to include(action) unless action_response.redirect?
           end
         end
       end
@@ -60,23 +59,20 @@ RSpec.describe EventsController do
         let(:request_accept) { Mime[:json] }
 
         it "responds bad request" do
-          expect(dispatch).to contain_exactly(
-            400,
-            a_hash_including(%r{content-type}i => %r{json}),
-            kind_of(ActionDispatch::Response::RackBody)
-          )
+          dispatch
+          expect(action_response.status).to eq 400
+          expect(action_response.media_type).to eq Mime[:json].to_s
+          expect(action_response.body).to include("error")
         end
       end
 
       context "with html" do
         let(:request_accept) { Mime[:html] }
 
-        it "responds" do
-          expect(dispatch).to contain_exactly(
-            302,
-            a_hash_including(%r{content-type}i => %r{html}),
-            kind_of(ActionDispatch::Response::RackBody)
-          )
+        it "redirects to the events" do
+          dispatch
+          expect(action_response.status).to eq 302
+          expect(action_response.location).to end_with "/events"
         end
       end
     end
