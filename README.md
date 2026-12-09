@@ -226,6 +226,8 @@ The gem imposes the following:
   ```
 - The format is negotiated once, from the request at step 2. A `before_action` that changes `request.format` must run before it: declare it before the `include`, or declare `negotiate_act_format` again after it. Otherwise the act responds to the negotiated format only, and the request fails with `406`.
 - `negotiate_act_format` moves like any `before_action`: declare it again to run it after the callbacks declared so far, or `skip_before_action :negotiate_act_format` to negotiate when the action runs (step 4).
+- Declaring an act callback method again replaces its earlier declaration and filters, like `before_action`.
+- Each act is instrumented as `act.mime_actor`, with the `controller`, `action` and `format` in the payload.
 
 #### Authentication
 
@@ -243,9 +245,9 @@ class ApplicationController < ActionController::Base
 end
 ```
 
-#### ActionController::Metal
+#### ActionController::Metal and ActionController::API
 
-A controller built on `ActionController::Metal` dispatches every public method below its first abstract ancestor as an action, including those of the modules `MimeActor::Action` brings in (`render`, `respond_to`, `run_callbacks`, ...). Include `MimeActor::Action` in an abstract controller, and declare the actions in its subclasses, the methods of an abstract controller are not actions:
+A controller dispatches every public method below its first abstract ancestor as an action, including those of the modules `MimeActor::Action` brings in: `respond_to` on `ActionController::API`, and `render`, `respond_to`, `run_callbacks`, ... on `ActionController::Metal`. Include `MimeActor::Action` in an abstract controller, and declare the actions in its subclasses, the methods of an abstract controller are not actions:
 ```rb
 class MetalController < ActionController::Metal
   abstract!
@@ -253,7 +255,10 @@ class MetalController < ActionController::Metal
 end
 
 class EventsController < MetalController
-  act_on_action :show, format: :json, with: -> { self.response_body = "{}" }
+  act_on_action :show, format: :json do
+    self.content_type = "application/json"
+    self.response_body = "{}"
+  end
 end
 ```
 

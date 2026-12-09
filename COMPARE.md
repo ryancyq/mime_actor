@@ -101,19 +101,16 @@ class EventsController < ActionController::Base
   before_action :load_event, only: %i[show update]
 
   rescue_from ActiveRecord::RecordNotFound do |ex|
-    case action_name.to_s
-    when "show"
-      respond_to do |format|
-        format.html { redirect_to events_path } # redirect to index
-        format.json { render status: :bad_request, json: { error: ex.message } }
-      end
-    when "update"
-      respond_to do |format|
-        format.html { render :edit }
-        format.json { render status: :bad_request, json: { error: ex.message } }
-      end
-    else
-      raise ex # re-raise since we are not handling it
+    respond_to do |format|
+      format.html { action_name == "show" ? redirect_to(events_path) : raise(ex) } # redirect to index
+      format.json { render status: :bad_request, json: { error: ex.message } }
+    end
+  end
+
+  rescue_from ActiveRecord::RecordNotSaved do |ex|
+    respond_to do |format|
+      format.html { action_name == "update" ? render(:edit) : raise(ex) }
+      format.json { raise ex } # re-raise since we are not handling it
     end
   end
 
