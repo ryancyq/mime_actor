@@ -28,10 +28,18 @@ jobs:
     timeout-minutes: 5
 
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           persist-credentials: false
+
+      - uses: ruby/setup-ruby@7eaac3fe3108dfb746bef3a3c1a21344d57923c7 # v1.348.0
+        with:
+          ruby-version: "3.4"
+          bundler-cache: true
+
+      # validates the version before the other steps use it
+      - run: bin/bump-version "$VERSION"
 
       # before the rubygems credentials exist
       - uses: orhun/git-cliff-action@a9a95522b26fe6403f7bb24031f21fb573d0f5ff # v4.9.1
@@ -42,14 +50,15 @@ jobs:
           OUTPUT: CHANGELOG.md
           GITHUB_REPO: ${{ github.repository }}
 
-      - uses: ruby/setup-ruby@v1
-        with:
-          ruby-version: "3.4"
-          bundler-cache: true
-
-      - run: bin/bump-version "$VERSION"
       - run: bundle exec rake spec
       - run: bundle exec rake build
+
+      # the release is committed onto the current main, which must be the commit just built
+      - run: |
+          if [ "$(git ls-remote origin refs/heads/main | cut -f1)" != "$GITHUB_SHA" ]; then
+            echo "main has moved since the release started, run the release again"
+            exit 1
+          fi
 
       - uses: rubygems/configure-rubygems-credentials@c6ca7f4bac0e29c9bde8eeae0a0a986b27efa05f # v2.2.0
 
@@ -61,7 +70,7 @@ jobs:
             gem push "pkg/mime_actor-$VERSION.gem"
           fi
 
-      - uses: ryancyq/github-signed-commit@v1
+      - uses: ryancyq/github-signed-commit@cb9b21ee83578fe8e26a9eda530015aedf0c7c5b # v1.4.1
         env:
           GH_TOKEN: ${{ github.token }}
         with:
