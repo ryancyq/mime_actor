@@ -3,7 +3,7 @@
 All notable changes to this project will be documented in this file. See [conventional commits](https://www.conventionalcommits.org/) for commit guidelines.
 
 ---
-## [Unreleased](https://github.com/ryancyq/mime_actor/tree/HEAD)
+## [1.1.1](https://github.com/ryancyq/mime_actor/compare/v1.1.0..v1.1.1) - 2026-12-09
 
 ### Bug Fixes
 
