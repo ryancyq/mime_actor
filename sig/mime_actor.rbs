@@ -1,4 +1,12 @@
 module MimeActor
-  VERSION: String
-  # See the writing guide of rbs: https://github.com/ruby/rbs#guides
+  def self.version: () -> String
+  def self.gem_version: () -> Gem::Version
+
+  module VERSION
+    MAJOR: Integer
+    MINOR: Integer
+    BUILD: Integer
+    PRE: String?
+    STRING: String
+  end
 end
