@@ -15,7 +15,7 @@ RSpec.describe MimeActor::Rescue do
 
       it_behaves_like "rescuable error filter", "Nil", acceptance: false do
         let(:error_filter) { nil }
-        let(:error_class_raised) { TypeError }
+        let(:error_class_raised) { ArgumentError }
         let(:error_message_raised) { "nil must be a Class/Module or a String referencing a Class/Module" }
       end
       it_behaves_like "rescuable error filter", "Empty Array", acceptance: false do
@@ -51,7 +51,7 @@ RSpec.describe MimeActor::Rescue do
       end
       it_behaves_like "rescuable error filter", "Integer", acceptance: false do
         let(:error_filter) { 100 }
-        let(:error_class_raised) { TypeError }
+        let(:error_class_raised) { ArgumentError }
         let(:error_message_raised) { "100 must be a Class/Module or a String referencing a Class/Module" }
       end
     end
@@ -62,7 +62,7 @@ RSpec.describe MimeActor::Rescue do
       end
       it_behaves_like "rescuable format filter", "Empty Array", acceptance: false do
         let(:format_filter) { [] }
-        let(:error_class_raised) { TypeError }
+        let(:error_class_raised) { ArgumentError }
         let(:error_message_raised) { "formats must not be empty" }
       end
 
@@ -75,17 +75,17 @@ RSpec.describe MimeActor::Rescue do
         end
         it_behaves_like "rescuable format filter", "String", acceptance: false do
           let(:format_filter) { "json" }
-          let(:error_class_raised) { TypeError }
+          let(:error_class_raised) { ArgumentError }
           let(:error_message_raised) { "format must be a Symbol" }
         end
         it_behaves_like "rescuable format filter", "Array of String", acceptance: false do
           let(:format_filter) { %w[json html] }
-          let(:error_class_raised) { NameError }
+          let(:error_class_raised) { ArgumentError }
           let(:error_message_raised) { "invalid formats, got: \"json\", \"html\"" }
         end
         it_behaves_like "rescuable format filter", "Array of Symbol/String", acceptance: false do
           let(:format_filter) { [:json, "html"] }
-          let(:error_class_raised) { NameError }
+          let(:error_class_raised) { ArgumentError }
           let(:error_message_raised) { "invalid formats, got: \"html\"" }
         end
       end
@@ -93,27 +93,27 @@ RSpec.describe MimeActor::Rescue do
       describe "unsupported format" do
         it_behaves_like "rescuable format filter", "Symbol", acceptance: false do
           let(:format_filter) { :my_json }
-          let(:error_class_raised) { NameError }
+          let(:error_class_raised) { ArgumentError }
           let(:error_message_raised) { "invalid format, got: :my_json" }
         end
         it_behaves_like "rescuable format filter", "Array of Symbol", acceptance: false do
           let(:format_filter) { %i[json my_json html my_html] }
-          let(:error_class_raised) { NameError }
+          let(:error_class_raised) { ArgumentError }
           let(:error_message_raised) { "invalid formats, got: :my_json, :my_html" }
         end
         it_behaves_like "rescuable format filter", "String", acceptance: false do
           let(:format_filter) { "my_json" }
-          let(:error_class_raised) { TypeError }
+          let(:error_class_raised) { ArgumentError }
           let(:error_message_raised) { "format must be a Symbol" }
         end
         it_behaves_like "rescuable format filter", "Array of String", acceptance: false do
           let(:format_filter) { %w[json my_json html my_html] }
-          let(:error_class_raised) { NameError }
+          let(:error_class_raised) { ArgumentError }
           let(:error_message_raised) { "invalid formats, got: \"json\", \"my_json\", \"html\", \"my_html\"" }
         end
         it_behaves_like "rescuable format filter", "Array of Symbol/String", acceptance: false do
           let(:format_filter) { [:json, :my_json, "html", "my_html"] }
-          let(:error_class_raised) { NameError }
+          let(:error_class_raised) { ArgumentError }
           let(:error_message_raised) { "invalid formats, got: :my_json, \"html\", \"my_html\"" }
         end
       end
@@ -125,7 +125,7 @@ RSpec.describe MimeActor::Rescue do
       end
       it_behaves_like "rescuable action filter", "Empty Array", acceptance: false do
         let(:action_filter) { [] }
-        let(:error_class_raised) { TypeError }
+        let(:error_class_raised) { ArgumentError }
         let(:error_message_raised) { "actions must not be empty" }
       end
       it_behaves_like "rescuable action filter", "Symbol" do
@@ -136,12 +136,12 @@ RSpec.describe MimeActor::Rescue do
       end
       it_behaves_like "rescuable action filter", "String", acceptance: false do
         let(:action_filter) { "index" }
-        let(:error_class_raised) { TypeError }
+        let(:error_class_raised) { ArgumentError }
         let(:error_message_raised) { "action must be a Symbol" }
       end
       it_behaves_like "rescuable action filter", "Array of String", acceptance: false do
         let(:action_filter) { %w[debug load] }
-        let(:error_class_raised) { NameError }
+        let(:error_class_raised) { ArgumentError }
         let(:error_message_raised) { "invalid actions, got: \"debug\", \"load\"" }
       end
     end
@@ -177,12 +177,12 @@ RSpec.describe MimeActor::Rescue do
       end
       it_behaves_like "rescuable with handler", "String", String, acceptance: false do
         let(:handler) { "custom_handler" }
-        let(:error_class_raised) { TypeError }
+        let(:error_class_raised) { ArgumentError }
         let(:error_message_raised) { "\"custom_handler\" must be a Symbol or Proc" }
       end
       it_behaves_like "rescuable with handler", "Method", Method, acceptance: false do
         let(:handler) { method(:to_s) }
-        let(:error_class_raised) { TypeError }
+        let(:error_class_raised) { ArgumentError }
         let(:error_message_raised) { %r{Method.*[.#]to_s.* must be a Symbol or Proc} }
       end
     end
@@ -408,6 +408,14 @@ RSpec.describe MimeActor::Rescue do
       it "raise #{TypeError}" do
         expect { rescuable }.to raise_error(TypeError, "class or module required")
       end
+    end
+
+    it "rescues an error of an anonymous class" do
+      anonymous = Class.new(StandardError)
+      klazz.act_on_action :create, format: :html, with: -> { raise anonymous }
+      klazz.rescue_act_from anonymous, with: -> { render plain: "rescued" }
+
+      expect(dispatch(klazz, :create).last.body).to eq "rescued"
     end
 
     context "when rescuee is a string naming a class-scoped constant" do

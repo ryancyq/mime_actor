@@ -52,7 +52,7 @@ RSpec.describe ActionController::Metal do
 
       expect { dispatch }.to raise_error(
         AbstractController::ActionNotFound,
-        "The action 'new' has no method or format handler for #{controller_class.name}"
+        "The action 'new' has no method, template or format handler for #{controller_class.name}"
       ) { |ex| expect([ex.controller, ex.action]).to eq [controller, "new"] }
     end
   end
@@ -67,7 +67,9 @@ RSpec.describe ActionController::Metal do
     it "raises #{MimeActor::ActorNotFound}" do
       expect(controller_class.action_methods).not_to include(actor_method.to_s)
       expect(controller_class).not_to be_method_defined(actor_method)
-      expect { dispatch }.to raise_error(MimeActor::ActorNotFound, ":undefined_actor not found")
+      expect { dispatch }.to raise_error(
+        MimeActor::ActorNotFound, ":undefined_actor not found for #{controller_class.name}#new as JSON"
+      )
     end
   end
 end

@@ -8,6 +8,27 @@ require "active_support/callbacks"
 require "active_support/concern"
 
 module MimeActor
+  # @api private
+  class ActMatcher
+    attr_reader :actions, :formats
+
+    def initialize(actions, formats)
+      @actions = actions && Array(actions).to_set(&:to_sym)
+      @formats = formats && Array(formats).to_set(&:to_sym)
+    end
+
+    def match?(controller)
+      matched = true
+      matched &= actions.include?(controller.send(:act_action)) unless actions.nil?
+      matched &= formats.include?(controller.send(:act_format)) unless formats.nil?
+      matched
+    end
+
+    alias after  match?
+    alias before match?
+    alias around match?
+  end
+
   # # MimeActor Callbacks
   #
   # MimeActor provides hooks during the life cycle of an act. Available callbacks are:
@@ -83,50 +104,29 @@ module MimeActor
   #   # - my_act_after_two
   #   # - my_act_after_one
   #
+  # Included through `MimeActor::Action`, which brings in the controller modules it relies on.
+  #
   module Callbacks
     extend ActiveSupport::Concern
 
     include ActiveSupport::Callbacks
 
-    LIFECYCLES = %i[before after around].freeze
-
-    TERMINATOR = lambda do |controller, result_lambda|
-      halted = true
-      catch(:abort) do
-        result_lambda.call
-        halted = false
-      end
-      halted || controller.performed?
-    end
-
     included do
-      define_callbacks :act, terminator: TERMINATOR, skip_after_callbacks_if_terminated: true
+      terminator = lambda do |controller, result_lambda|
+        halted = true
+        catch(:abort) do
+          result_lambda.call
+          halted = false
+        end
+        halted || controller.performed?
+      end
+      define_callbacks :act, terminator: terminator, skip_after_callbacks_if_terminated: true
       # keep the callback runners out of `action_methods`
       %i[_run_act_callbacks _run_act_callbacks! _act_callbacks].each { |name| private name if method_defined?(name) }
     end
 
     module ClassMethods
-      class ActMatcher
-        attr_reader :actions, :formats
-
-        def initialize(actions, formats)
-          @actions = actions && Array(actions).to_set(&:to_sym)
-          @formats = formats && Array(formats).to_set(&:to_sym)
-        end
-
-        def match?(controller)
-          matched = true
-          matched &= actions.include?(controller.send(:act_action)) unless actions.nil?
-          matched &= formats.include?(controller.send(:act_format)) unless formats.nil?
-          matched
-        end
-
-        alias after  match?
-        alias before match?
-        alias around match?
-      end
-
-      LIFECYCLES.each do |kind|
+      %i[before after around].each do |kind|
         { append: false, prepend: true }.each do |type, prepend|
           define_method(:"#{type}_act_#{kind}") do |*callbacks, action: nil, format: nil, &block|
             validate_callback_options!(action, format)

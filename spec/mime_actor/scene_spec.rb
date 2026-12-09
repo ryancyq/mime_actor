@@ -8,12 +8,12 @@ RSpec.describe MimeActor::Scene do
   describe "#act_on_action" do
     it_behaves_like "composable scene action", "Nil", acceptance: false do
       let(:action_filter) { nil }
-      let(:error_class_raised) { NameError }
+      let(:error_class_raised) { ArgumentError }
       let(:error_message_raised) { "invalid actions, got: nil" }
     end
     it_behaves_like "composable scene action", "Empty Array", acceptance: false do
       let(:action_filter) { [] }
-      let(:error_class_raised) { TypeError }
+      let(:error_class_raised) { ArgumentError }
       let(:error_message_raised) { "actions must not be empty" }
     end
     it_behaves_like "composable scene action", "Symbol" do
@@ -24,17 +24,17 @@ RSpec.describe MimeActor::Scene do
     end
     it_behaves_like "composable scene action", "String", acceptance: false do
       let(:action_filter) { "create" }
-      let(:error_class_raised) { NameError }
+      let(:error_class_raised) { ArgumentError }
       let(:error_message_raised) { "invalid actions, got: \"create\"" }
     end
     it_behaves_like "composable scene action", "Array of String", acceptance: false do
       let(:action_filter) { %w[index create] }
-      let(:error_class_raised) { NameError }
+      let(:error_class_raised) { ArgumentError }
       let(:error_message_raised) { "invalid actions, got: \"index\", \"create\"" }
     end
     it_behaves_like "composable scene action", "Array of String/Symbol", acceptance: false do
       let(:action_filter) { [:index, "create"] }
-      let(:error_class_raised) { NameError }
+      let(:error_class_raised) { ArgumentError }
       let(:error_message_raised) { "invalid actions, got: \"create\"" }
     end
     it_behaves_like "composable scene action", "#new" do
@@ -48,7 +48,7 @@ RSpec.describe MimeActor::Scene do
     end
     it_behaves_like "composable scene format", "Empty Array", acceptance: false do
       let(:format_filter) { [] }
-      let(:error_class_raised) { TypeError }
+      let(:error_class_raised) { ArgumentError }
       let(:error_message_raised) { "formats must not be empty" }
     end
 
@@ -64,22 +64,22 @@ RSpec.describe MimeActor::Scene do
     describe "unsupported format" do
       it_behaves_like "composable scene format", "Array of Nil", acceptance: false do
         let(:format_filter) { [nil] }
-        let(:error_class_raised) { NameError }
+        let(:error_class_raised) { ArgumentError }
         let(:error_message_raised) { "invalid formats, got: nil" }
       end
       it_behaves_like "composable scene format", "extension synonym", acceptance: false do
         let(:format_filter) { :xhtml }
-        let(:error_class_raised) { NameError }
+        let(:error_class_raised) { ArgumentError }
         let(:error_message_raised) { "invalid format, got: :xhtml" }
       end
       it_behaves_like "composable scene format", "Symbol", acceptance: false do
         let(:format_filter) { :my_custom }
-        let(:error_class_raised) { NameError }
+        let(:error_class_raised) { ArgumentError }
         let(:error_message_raised) { "invalid format, got: :my_custom" }
       end
       it_behaves_like "composable scene format", "Array of Symbol", acceptance: false do
         let(:format_filter) { %i[html my_custom xml] }
-        let(:error_class_raised) { NameError }
+        let(:error_class_raised) { ArgumentError }
         let(:error_message_raised) { "invalid formats, got: :my_custom" }
       end
     end
@@ -132,12 +132,12 @@ RSpec.describe MimeActor::Scene do
       end
       it_behaves_like "composable scene with handler", "String", String, acceptance: false do
         let(:handler) { "custom_handler" }
-        let(:error_class_raised) { TypeError }
+        let(:error_class_raised) { ArgumentError }
         let(:error_message_raised) { "\"custom_handler\" must be a Symbol or Proc" }
       end
       it_behaves_like "composable scene with handler", "Method", Method, acceptance: false do
         let(:handler) { method(:to_s) }
-        let(:error_class_raised) { TypeError }
+        let(:error_class_raised) { ArgumentError }
         let(:error_message_raised) { %r{Method.*[.#]to_s.* must be a Symbol or Proc} }
       end
     end
@@ -177,6 +177,12 @@ RSpec.describe MimeActor::Scene do
         )
       end
     end
+  end
+
+  it "accepts an array of actions" do
+    klazz.act_on_action %i[index show], format: :html
+
+    expect(klazz.acting_scenes).to eq(index: { html: nil }, show: { html: nil })
   end
 
   describe "format registered after inclusion" do

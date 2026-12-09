@@ -131,7 +131,7 @@ RSpec.shared_examples "composable scene action method" do |scene_name|
       expect { compose }.not_to raise_error
       expected_scenes.each_key do |action_name|
         expect { klazz.new.public_send(action_name) }.to raise_error(
-          AbstractController::ActionNotFound, %r{The action '#{action_name}' has no method or format handler}
+          AbstractController::ActionNotFound, %r{The action '#{action_name}' has no method, template or format handler}
         )
       end
     end

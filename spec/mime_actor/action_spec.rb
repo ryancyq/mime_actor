@@ -63,6 +63,23 @@ RSpec.describe MimeActor::Action do
       expect(dispatch(klazz, :create, "application/json").last.body).to eq "ArgumentError"
     end
 
+    it "calls a rescue handler method taking no arguments without the error" do
+      klazz.rescue_act_from ArgumentError, with: :render_error
+      klazz.define_method(:render_error) { render plain: "rescued" }
+      klazz.act_on_action :create, format: :json, with: -> { raise ArgumentError }
+
+      expect(dispatch(klazz, :create, "application/json").last.body).to eq "rescued"
+    end
+
+    it "raises #{MimeActor::ActorNotFound} when the rescue handler method is missing" do
+      klazz.rescue_act_from ArgumentError, with: :missing_handler
+      klazz.act_on_action :create, format: :json, with: -> { raise ArgumentError }
+
+      expect { dispatch(klazz, :create, "application/json") }.to raise_error(
+        MimeActor::ActorNotFound, ":missing_handler not found for #create as JSON"
+      )
+    end
+
     it "rejects a lambda handler taking arguments" do
       expect { klazz.act_on_action :create, format: :html, with: ->(format) { format } }.to raise_error(
         ArgumentError, %r{must not require arguments}
@@ -96,7 +113,9 @@ RSpec.describe MimeActor::Action do
     it "raises #{MimeActor::ActorNotFound} when the handler method is missing" do
       klazz.act_on_action :create, format: :html, with: :missing_handler
 
-      expect { dispatch(klazz, :create) }.to raise_error(MimeActor::ActorNotFound, ":missing_handler not found")
+      expect { dispatch(klazz, :create) }.to raise_error(
+        MimeActor::ActorNotFound, ":missing_handler not found for #create as HTML"
+      )
     end
 
     context "with a handler that does not exist" do
@@ -110,7 +129,9 @@ RSpec.describe MimeActor::Action do
         klazz.act_on_action :create, format: :html, with: -> { head :ok }
         klazz.act_on_action :create, format: :json, with: :missing_handler
 
-        expect { dispatch(klazz, :create) }.to raise_error(MimeActor::ActorNotFound, ":missing_handler not found")
+        expect { dispatch(klazz, :create) }.to raise_error(
+          MimeActor::ActorNotFound, ":missing_handler not found for #create as JSON"
+        )
         expect(events).to be_empty
       end
 
@@ -202,8 +223,29 @@ RSpec.describe MimeActor::Action do
       klazz.act_on_action :create, format: :html
 
       expect { dispatch(klazz, :create, "text/html") }.to raise_error(
-        AbstractController::ActionNotFound, %r{The action 'create' has no method or format handler}
+        AbstractController::ActionNotFound, %r{The action 'create' has no method, template or format handler}
       )
+    end
+
+    it "raises #{AbstractController::ActionNotFound} for an action named after a private method of every object" do
+      klazz.act_on_action :print, :test, format: :html
+
+      expect { dispatch(klazz, :print) }.to raise_error(AbstractController::ActionNotFound)
+      expect { dispatch(klazz, :test) }.to raise_error(AbstractController::ActionNotFound)
+    end
+
+    it "renders the template of an action without a method or handler" do
+      klazz.define_singleton_method(:controller_path) { "events" }
+      klazz.view_paths = [ActionView::FixtureResolver.new("events/about.html.erb" => "about")]
+      klazz.act_on_action :about, format: :html
+
+      expect(dispatch(klazz, :about).last.body).to eq "about"
+    end
+
+    it "responds to an action whose name is not a valid method name" do
+      klazz.act_on_action :"bulk-update", format: :html, with: -> { head :accepted }
+
+      expect(dispatch(klazz, :"bulk-update").first).to eq 202
     end
 
     it "lets the rescue handler read the act" do
@@ -389,7 +431,7 @@ RSpec.describe MimeActor::Action do
 
       dispatch(controller, :create, :json)
       expect(controller.view_assigns).to include("event" => :created)
-      expect(controller.view_assigns).not_to have_key("mime_actor_act")
+      expect(controller.view_assigns).not_to have_key("mime_actor_act_format")
     end
 
     it "keeps the act out of the view assigns when included where _protected_ivars is defined" do
@@ -400,7 +442,7 @@ RSpec.describe MimeActor::Action do
       controller = base.new
 
       dispatch(controller, :create, :json)
-      expect(controller.view_assigns).not_to have_key("mime_actor_act")
+      expect(controller.view_assigns).not_to have_key("mime_actor_act_format")
     end
 
     it "lets rescue_from read the act format of an error raised by a before_action" do

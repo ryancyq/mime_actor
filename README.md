@@ -206,7 +206,7 @@ Including `MimeActor::Action` adds `before_action :negotiate_act_format` where t
 
 1. The `before_action` callbacks declared before the `include`, including those of the parent controllers.
 2. `negotiate_act_format`:
-   - checks the handlers of every declared format exist, raises `MimeActor::ActorNotFound` for a missing `with:` method, or `AbstractController::ActionNotFound` for a format without a `with:` handler when the action has no method;
+   - checks the handlers of every declared format exist, raises `MimeActor::ActorNotFound` for a missing `with:` method, or `AbstractController::ActionNotFound` for a format without a `with:` handler when the action has neither a method nor a template;
    - picks the format from the request among the declared formats, raises `ActionController::UnknownFormat` (`406 Not Acceptable`) when none is accepted;
    - sets `act_action` and `act_format`.
 3. The `before_action` callbacks declared after the `include`, including those of the subclasses.

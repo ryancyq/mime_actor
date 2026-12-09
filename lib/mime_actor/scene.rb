@@ -9,6 +9,9 @@ require "active_support/concern"
 require "active_support/core_ext/class/attribute"
 
 module MimeActor
+  # @api private
+  class ActionMethods < Module; end
+
   # # MimeActor Scene
   #
   # Scene provides configuration for `action` + `format` definitions
@@ -32,10 +35,10 @@ module MimeActor
   #
   # NOTE: Calling the same `action`/`format` multiple times will overwrite previous `action` + `format` definitions.
   #
+  # Included through `MimeActor::Action`, which brings in the controller modules it relies on.
+  #
   module Scene
     extend ActiveSupport::Concern
-
-    class ActionMethods < Module; end
 
     included do
       class_attribute :acting_scenes, instance_accessor: false, instance_predicate: false, default: {}.freeze
@@ -70,7 +73,12 @@ module MimeActor
       #   end
       #
       # Each `action` gets a base method, a method defined in the class or its ancestors takes precedence.
+      # Without a method or a `with:` handler, the `action` renders its template, like an implicit action in Rails.
+      #
+      # NOTE: Once a subclass declares its own, it no longer sees the later declarations of its parent class,
+      # like `rescue_from`.
       def act_on_action(*actions, format:, with: nil, &block)
+        actions = actions.flatten
         raise ArgumentError, "format is required" if format.nil?
         raise ArgumentError, "provide either with: or a block" if !with.nil? && block_given?
 
@@ -107,18 +115,13 @@ module MimeActor
         actions.each do |action|
           next if mime_actor_action_methods.method_defined?(action)
 
-          mime_actor_action_methods.module_eval(<<-RUBY, __FILE__, __LINE__ + 1)
-            # def create
-            #   return super if defined?(super)
-            #
-            #   raise action_not_found(:create)
-            # end
-            def #{action}
-              return super if defined?(super)
-
-              raise action_not_found(:#{action})
+          mime_actor_action_methods.define_method(action) do
+            if defined?(super) && action_method_defined?(action)
+              super()
+            elsif !action_template_exists?(action)
+              raise action_not_found(action)
             end
-          RUBY
+          end
         end
         # module methods skip `method_added`, which resets the cache in controllers
         clear_action_methods! if respond_to?(:clear_action_methods!)
@@ -129,25 +132,31 @@ module MimeActor
 
     # Raises when a handler of the `action` is missing, before the act callbacks can run or rescue it.
     def verify_scene!(action)
-      self.class.acting_scenes.fetch(action).each_value do |actor|
+      self.class.acting_scenes.fetch(action).each do |format, actor|
         case actor
         when Symbol
-          raise MimeActor::ActorNotFound, actor unless respond_to?(actor, true)
+          next if respond_to?(actor, true)
+
+          raise MimeActor::ActorNotFound.new(actor, "#{self.class.name}##{action} as #{format.to_s.upcase}")
         when nil
-          raise action_not_found(action) unless action_method_defined?(action)
+          raise action_not_found(action) unless action_method_defined?(action) || action_template_exists?(action)
         end
       end
     end
 
-    # whether a method other than the base `action` method is defined
+    # whether a method is defined, other than the base `action` method and the methods of every controller
     def action_method_defined?(action)
       method = self.class.instance_method(action)
       method = method.super_method while method && method.owner.is_a?(ActionMethods)
-      !method.nil?
+      !method.nil? && !AbstractController::Base.ancestors.include?(method.owner)
+    end
+
+    def action_template_exists?(action)
+      respond_to?(:template_exists?, true) && template_exists?(action.to_s, _prefixes)
     end
 
     def action_not_found(action)
-      message = "The action '#{action}' has no method or format handler for #{self.class.name}"
+      message = "The action '#{action}' has no method, template or format handler for #{self.class.name}"
       AbstractController::ActionNotFound.new(message, self, action.to_s)
     end
   end
