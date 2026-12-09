@@ -37,37 +37,35 @@ module MimeActor
     include Callbacks
     include Rescue
 
-    Act = Struct.new(:action, :format)
-
     included do
       before_action :negotiate_act_format
     end
 
     def view_assigns
-      super.tap { |assigns| assigns.delete("mime_actor_act") }
+      super.tap { |assigns| assigns.delete("mime_actor_act_format") }
     end
 
     private
 
     # The `action` of the act, `nil` until the act format is negotiated.
     def act_action
-      @mime_actor_act&.action
+      action_name.to_sym if act_format
     end
 
     # The `format` of the act, `nil` until the act format is negotiated.
     def act_format
-      @mime_actor_act&.format
+      @mime_actor_act_format
     end
 
     # the act belongs to a single request
     def process_action(*)
-      @mime_actor_act = nil
+      @mime_actor_act_format = nil
       super
     end
 
     # Picks the `format` of a declared `action` from the request, raises `ActionController::UnknownFormat` if none.
     def negotiate_act_format
-      return if @mime_actor_act
+      return if act_format
 
       action = action_name.to_sym
       return unless (scenes = self.class.acting_scenes[action])
@@ -76,7 +74,7 @@ module MimeActor
       mime = request.negotiate_mime(scenes.keys.map { |format| Mime[format] })
       raise ActionController::UnknownFormat unless mime
 
-      @mime_actor_act = Act.new(action, mime.to_sym)
+      @mime_actor_act_format = mime.to_sym
     end
 
     def method_for_action(action_name)

@@ -16,17 +16,19 @@ module MimeActor
   end
 
   class ActorError < Error
-    attr_reader :actor
+    attr_reader :actor, :scene
 
-    def initialize(actor)
+    # @param scene where the actor is called, e.g. `EventsController#show as JSON`
+    def initialize(actor, scene = nil)
       @actor = actor
+      @scene = scene
       super(generate_message)
     end
   end
 
   class ActorNotFound < ActorError
     def generate_message
-      "#{actor.inspect} not found"
+      scene ? "#{actor.inspect} not found for #{scene}" : "#{actor.inspect} not found"
     end
   end
 end

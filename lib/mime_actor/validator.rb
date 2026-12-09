@@ -37,17 +37,17 @@ module MimeActor
     #
     # @param unchecked the `action` to be validated
     def validate_action(unchecked)
-      TypeError.new("action must be a Symbol") unless unchecked.is_a?(Symbol)
+      ArgumentError.new("action must be a Symbol") unless unchecked.is_a?(Symbol)
     end
 
     # Validate `actions` must be a collection of Symbol
     #
     # @param unchecked the `actions` to be validated
     def validate_actions(unchecked)
-      return TypeError.new("actions must not be empty") if unchecked.empty?
+      return ArgumentError.new("actions must not be empty") if unchecked.empty?
 
       rejected = unchecked.grep_v(Symbol)
-      NameError.new("invalid actions, got: #{rejected.map(&:inspect).join(", ")}") if rejected.size.positive?
+      ArgumentError.new("invalid actions, got: #{rejected.map(&:inspect).join(", ")}") if rejected.size.positive?
     end
 
     # Validate against `actions` rule if argument is a Enumerable. otherwise, validate against `action` rule.
@@ -61,20 +61,20 @@ module MimeActor
     #
     # @param unchecked the `format` to be validated
     def validate_format(unchecked)
-      return TypeError.new("format must be a Symbol") unless unchecked.is_a?(Symbol)
+      return ArgumentError.new("format must be a Symbol") unless unchecked.is_a?(Symbol)
 
-      NameError.new("invalid format, got: #{unchecked.inspect}") unless supported_format?(unchecked)
+      ArgumentError.new("invalid format, got: #{unchecked.inspect}") unless supported_format?(unchecked)
     end
 
     # Validate `formats` must be an collection of Symbol which each of them is a valid MIME type
     #
     # @param unchecked the `formats` to be validated
     def validate_formats(unchecked)
-      return TypeError.new("formats must not be empty") if unchecked.empty?
+      return ArgumentError.new("formats must not be empty") if unchecked.empty?
 
       rejected = unchecked.to_set.reject { |format| supported_format?(format) }
 
-      NameError.new("invalid formats, got: #{rejected.map(&:inspect).join(", ")}") if rejected.size.positive?
+      ArgumentError.new("invalid formats, got: #{rejected.map(&:inspect).join(", ")}") if rejected.size.positive?
     end
 
     # Validate against `formats` rule if argument is a Enumerable. otherwise, validate against `format` rule.
@@ -90,7 +90,7 @@ module MimeActor
     def validate_klazz(unchecked)
       return if unchecked.is_a?(Module) || unchecked.is_a?(String)
 
-      TypeError.new("#{unchecked.inspect} must be a Class/Module or a String referencing a Class/Module")
+      ArgumentError.new("#{unchecked.inspect} must be a Class/Module or a String referencing a Class/Module")
     end
 
     # Validate `callable` must be a Symbol or Proc, a lambda must not require more than `max_arguments`
@@ -99,7 +99,7 @@ module MimeActor
     # @param max_arguments the arguments the `callable` is called with
     def validate_callable(unchecked, max_arguments = 0)
       unless unchecked.is_a?(Proc) || unchecked.is_a?(Symbol)
-        return TypeError.new("#{unchecked.inspect} must be a Symbol or Proc")
+        return ArgumentError.new("#{unchecked.inspect} must be a Symbol or Proc")
       end
       return unless unchecked.is_a?(Proc) && unchecked.lambda?
 

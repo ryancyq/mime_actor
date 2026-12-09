@@ -17,6 +17,8 @@ module MimeActor
   # @example Rescue RuntimeError when raised for any action with `json` format
   #   rescue_act_from RuntimeError, format: :json, with: :handle_json_error
   #
+  # Included through `MimeActor::Action`, which brings in the controller modules it relies on.
+  #
   module Rescue
     extend ActiveSupport::Concern
 
@@ -41,6 +43,8 @@ module MimeActor
       #     render status: :bad_request, json: { error: ex.message }
       #   end
       #
+      # NOTE: Once a subclass declares its own, it no longer sees the later declarations of its parent class,
+      # like `rescue_from`.
       def rescue_act_from(*klazzes, action: nil, format: nil, with: nil, &block)
         raise ArgumentError, "error filter is required" if klazzes.empty?
         raise ArgumentError, "provide either with: or a block" unless !with.nil? ^ block_given?
@@ -53,7 +57,8 @@ module MimeActor
 
         rescuers = klazzes.map do |klazz|
           Validator.validate!(:klazz, klazz)
-          error = klazz.is_a?(Module) ? klazz.name : klazz
+          # by name so a reloaded class still matches, an anonymous class by itself
+          error = klazz.is_a?(Module) ? klazz.name || klazz : klazz
           [error, format, action, with]
         end
 
@@ -83,7 +88,9 @@ module MimeActor
       if rescuer.is_a?(Proc)
         rescuer.arity.zero? ? instance_exec(&rescuer) : instance_exec(error, &rescuer)
       else
-        raise MimeActor::ActorNotFound, rescuer unless respond_to?(rescuer, true)
+        unless respond_to?(rescuer, true)
+          raise MimeActor::ActorNotFound.new(rescuer, "#{self.class.name}##{act_action} as #{act_format.to_s.upcase}")
+        end
 
         handler = method(rescuer)
         handler.arity.zero? ? handler.call : handler.call(error)
