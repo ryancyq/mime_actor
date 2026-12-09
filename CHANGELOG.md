@@ -8,6 +8,7 @@ All notable changes to this project will be documented in this file. See [conven
 ### Bug Fixes
 
 - bump every locked mime_actor version in a lockfile - ([b7d1649](https://github.com/ryancyq/mime_actor/commit/b7d1649fd2ddc497103541e9d676ebbaa9297d1f)) - Ryan Chang
+- align declared actions with rails, stop leaking gem constants - ([350d1cb](https://github.com/ryancyq/mime_actor/commit/350d1cb52d41a13162b1b748295a1c83e3a32472)) - Ryan Chang
 
 ### Documentation
 
