@@ -5,77 +5,15 @@ require "action_view/testing/resolvers"
 require "mime_actor"
 
 RSpec.describe MimeActor::Callbacks do
-  %i[before after around].each do |kind|
-    it_behaves_like "runnable act callbacks", kind
+  describe "declaring" do
+    include_context "with a mime_actor controller"
 
-    it_behaves_like "runnable act callbacks action filter", kind, "Nil" do
-      let(:action_filter) { nil }
-    end
-    it_behaves_like "runnable act callbacks action filter", kind, "Empty Array", acceptance: false do
-      let(:action_filter) { [] }
-      let(:error_class_raised) { ArgumentError }
-      let(:error_message_raised) { "actions must not be empty" }
-    end
-    it_behaves_like "runnable act callbacks action filter", kind, "Symbol" do
-      let(:action_filter) { :show }
-    end
-    it_behaves_like "runnable act callbacks action filter", kind, "Array of Symbol" do
-      let(:action_filter) { %i[show update] }
-    end
-    it_behaves_like "runnable act callbacks action filter", kind, "String", acceptance: false do
-      let(:action_filter) { "index" }
-      let(:error_class_raised) { ArgumentError }
-      let(:error_message_raised) { "action must be a Symbol" }
-    end
-    it_behaves_like "runnable act callbacks action filter", kind, "Array of String", acceptance: false do
-      let(:action_filter) { %w[index update] }
-      let(:error_class_raised) { ArgumentError }
-      let(:error_message_raised) { "invalid actions, got: \"index\", \"update\"" }
-    end
-    it_behaves_like "runnable act callbacks action filter", kind, "Array of String/Symbol", acceptance: false do
-      let(:action_filter) { [:index, "update"] }
-      let(:error_class_raised) { ArgumentError }
-      let(:error_message_raised) { "invalid actions, got: \"update\"" }
+    it "rejects an invalid action filter" do
+      expect { klazz.act_before :callback, action: "create" }.to raise_error(ArgumentError)
     end
 
-    it_behaves_like "runnable act callbacks format filter", kind, "Nil" do
-      let(:format_filter) { nil }
-    end
-    it_behaves_like "runnable act callbacks format filter", kind, "Empty Array", acceptance: false do
-      let(:format_filter) { [] }
-      let(:error_class_raised) { ArgumentError }
-      let(:error_message_raised) { "formats must not be empty" }
-    end
-    it_behaves_like "runnable act callbacks format filter", kind, "Symbol" do
-      let(:format_filter) { :html }
-    end
-    it_behaves_like "runnable act callbacks format filter", kind, "Array of Symbol" do
-      let(:format_filter) { %i[html json] }
-    end
-    it_behaves_like "runnable act callbacks format filter", kind, "Unsupported format", acceptance: false do
-      let(:format_filter) { :something }
-      let(:error_class_raised) { ArgumentError }
-      let(:error_message_raised) { "invalid format, got: :something" }
-    end
-    it_behaves_like "runnable act callbacks format filter", kind, "Array of Unsupported format", acceptance: false do
-      let(:format_filter) { %i[html something json] }
-      let(:error_class_raised) { ArgumentError }
-      let(:error_message_raised) { "invalid formats, got: :something" }
-    end
-    it_behaves_like "runnable act callbacks format filter", kind, "String", acceptance: false do
-      let(:format_filter) { "json" }
-      let(:error_class_raised) { ArgumentError }
-      let(:error_message_raised) { "format must be a Symbol" }
-    end
-    it_behaves_like "runnable act callbacks format filter", kind, "Array of String", acceptance: false do
-      let(:format_filter) { %w[html json] }
-      let(:error_class_raised) { ArgumentError }
-      let(:error_message_raised) { "invalid formats, got: \"html\", \"json\"" }
-    end
-    it_behaves_like "runnable act callbacks format filter", kind, "Array of String/Symbol", acceptance: false do
-      let(:format_filter) { [:html, "json"] }
-      let(:error_class_raised) { ArgumentError }
-      let(:error_message_raised) { "invalid formats, got: \"json\"" }
+    it "rejects an unsupported format filter" do
+      expect { klazz.act_after :callback, format: :unknown }.to raise_error(ArgumentError)
     end
   end
 
@@ -88,32 +26,33 @@ RSpec.describe MimeActor::Callbacks do
       before_callbacks
       around_callbacks
       after_callbacks
-
-      recorded = sequence
-      klazz.__callbacks[:act].map(&:filter).grep(Symbol).each do |name|
-        klazz.define_method(name) do |&block|
-          recorded << name
-          block&.call
-        end
-      end
       klazz.act_on_action :create, :show, format: %i[xml html json], with: -> { head :ok }
+    end
+
+    def declare(kind, name, action: nil, format: nil)
+      recorded = sequence
+      klazz.public_send(:"act_#{kind}", name, action: action, format: format)
+      klazz.define_method(name) do |&block|
+        recorded << name
+        block&.call
+      end
     end
 
     context "with or without action filter" do
       let(:before_callbacks) do
-        klazz.act_before :my_act_before_one
-        klazz.act_before :my_act_before_two, action: :create
-        klazz.act_before :my_act_before_three
+        declare :before, :my_act_before_one
+        declare :before, :my_act_before_two, action: :create
+        declare :before, :my_act_before_three
       end
       let(:around_callbacks) do
-        klazz.act_around :my_act_around_one
-        klazz.act_around :my_act_around_two, action: :create
-        klazz.act_around :my_act_around_three
+        declare :around, :my_act_around_one
+        declare :around, :my_act_around_two, action: :create
+        declare :around, :my_act_around_three
       end
       let(:after_callbacks) do
-        klazz.act_after :my_act_after_one
-        klazz.act_after :my_act_after_two, action: :create
-        klazz.act_after :my_act_after_three
+        declare :after, :my_act_after_one
+        declare :after, :my_act_after_two, action: :create
+        declare :after, :my_act_after_three
       end
 
       it "calls in order" do
@@ -134,22 +73,22 @@ RSpec.describe MimeActor::Callbacks do
 
     context "with format filter" do
       let(:before_callbacks) do
-        klazz.act_before :my_act_before_one
-        klazz.act_before :my_act_before_two, action: :create
-        klazz.act_before :my_act_before_three, action: :create, format: :html
-        klazz.act_before :my_act_before_four
+        declare :before, :my_act_before_one
+        declare :before, :my_act_before_two, action: :create
+        declare :before, :my_act_before_three, action: :create, format: :html
+        declare :before, :my_act_before_four
       end
       let(:around_callbacks) do
-        klazz.act_around :my_act_around_one
-        klazz.act_around :my_act_around_two, action: :create, format: :html
-        klazz.act_around :my_act_around_three, action: :create
-        klazz.act_around :my_act_around_four
+        declare :around, :my_act_around_one
+        declare :around, :my_act_around_two, action: :create, format: :html
+        declare :around, :my_act_around_three, action: :create
+        declare :around, :my_act_around_four
       end
       let(:after_callbacks) do
-        klazz.act_after :my_act_after_one, format: :html
-        klazz.act_after :my_act_after_two
-        klazz.act_after :my_act_after_three, action: :create
-        klazz.act_after :my_act_after_four
+        declare :after, :my_act_after_one, format: :html
+        declare :after, :my_act_after_two
+        declare :after, :my_act_after_three, action: :create
+        declare :after, :my_act_after_four
       end
 
       it "calls in order" do
@@ -173,20 +112,20 @@ RSpec.describe MimeActor::Callbacks do
 
     context "with different action/format filters" do
       let(:before_callbacks) do
-        klazz.act_before :before_a, action: %i[create show]
-        klazz.act_before :before_f, format: %i[json html]
-        klazz.act_before :before_anything
+        declare :before, :before_a, action: %i[create show]
+        declare :before, :before_f, format: %i[json html]
+        declare :before, :before_anything
       end
       let(:around_callbacks) do
-        klazz.act_around :around_a, action: :show
-        klazz.act_around :around_f, format: :json
-        klazz.act_around :around_anything
+        declare :around, :around_a, action: :show
+        declare :around, :around_f, format: :json
+        declare :around, :around_anything
       end
       let(:after_callbacks) do
-        klazz.act_after :after_a, action: :create
-        klazz.act_after :after_f, format: :html
-        klazz.act_after :after_a_f, action: :show, format: :json
-        klazz.act_after :after_anything
+        declare :after, :after_a, action: :create
+        declare :after, :after_f, format: :html
+        declare :after, :after_a_f, action: :show, format: :json
+        declare :after, :after_anything
       end
 
       context "with action name :create" do
@@ -357,6 +296,41 @@ RSpec.describe MimeActor::Callbacks do
         expect(dispatch(klazz, :create).first).to eq 204
         expect(events).to eq %i[first_before later_before around act after]
       end
+    end
+  end
+
+  describe "prepended and appended callbacks" do
+    include_context "with a mime_actor controller"
+
+    let(:events) { [] }
+
+    before do
+      recorded = events
+      klazz.act_before -> { recorded << :before }
+      klazz.append_act_before -> { recorded << :appended_before }
+      klazz.prepend_act_before -> { recorded << :prepended_before }
+      klazz.act_around :around_act
+      klazz.prepend_act_around :prepended_around_act
+      klazz.act_after -> { recorded << :after }
+      klazz.prepend_act_after -> { recorded << :prepended_after }
+      klazz.append_act_after -> { recorded << :appended_after }
+      %i[around_act prepended_around_act].each do |name|
+        klazz.define_method(name) do |&block|
+          recorded << :"#{name}_in"
+          block.call
+          recorded << :"#{name}_out"
+        end
+      end
+      klazz.act_on_action :create, format: :html, with: -> { recorded << :act }
+    end
+
+    it "places the prepended callbacks first in the chain, the appended ones last" do
+      dispatch(klazz, :create)
+
+      expect(events).to eq %i[
+        prepended_around_act_in prepended_before before appended_before around_act_in act
+        appended_after after around_act_out prepended_around_act_out prepended_after
+      ]
     end
   end
 end

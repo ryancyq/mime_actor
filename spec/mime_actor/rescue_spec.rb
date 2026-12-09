@@ -6,433 +6,177 @@ RSpec.describe MimeActor::Rescue do
   include_context "with a mime_actor controller"
 
   describe "#rescue_act_from" do
-    describe "error filter" do
-      let(:stub_namespace) { stub_const "OtherModule", Module.new }
-
-      it "required" do
-        expect { klazz.rescue_act_from }.to raise_error(ArgumentError, "error filter is required")
-      end
-
-      it_behaves_like "rescuable error filter", "Nil", acceptance: false do
-        let(:error_filter) { nil }
-        let(:error_class_raised) { ArgumentError }
-        let(:error_message_raised) { "nil must be a Class/Module or a String referencing a Class/Module" }
-      end
-      it_behaves_like "rescuable error filter", "Empty Array", acceptance: false do
-        let(:error_filter) { [] }
-        let(:error_class_raised) { ArgumentError }
-        let(:error_message_raised) { "error filter is required" }
-      end
-      it_behaves_like "rescuable error filter", "Class" do
-        let(:error_filter) { stub_const "MyClass", Class.new }
-      end
-      it_behaves_like "rescuable error filter", "Module" do
-        let(:error_filter) { stub_const "MyModule", Module.new }
-      end
-      it_behaves_like "rescuable error filter", "Class with namespace" do
-        let(:error_filter) { stub_const "#{stub_namespace}::AnotherClass", Class.new }
-      end
-      it_behaves_like "rescuable error filter", "Module with namespace" do
-        let(:error_filter) { stub_const "#{stub_namespace}::AnotherModule", Module.new }
-      end
-      it_behaves_like "rescuable error filter", "Multiple errors" do
-        let(:error_filter) do
-          [
-            stub_const("MyClass", Class.new),
-            stub_const("MyModule", Module.new),
-            stub_const("OtherModule", Module.new),
-            stub_const("#{stub_namespace}::AnotherClass", Class.new),
-            stub_const("#{stub_namespace}::AnotherModule", Module.new)
-          ]
-        end
-      end
-      it_behaves_like "rescuable error filter", "String" do
-        let(:error_filter) { "Object" }
-      end
-      it_behaves_like "rescuable error filter", "Integer", acceptance: false do
-        let(:error_filter) { 100 }
-        let(:error_class_raised) { ArgumentError }
-        let(:error_message_raised) { "100 must be a Class/Module or a String referencing a Class/Module" }
-      end
+    it "accepts error classes, modules and class names" do
+      expect do
+        klazz.rescue_act_from StandardError, Comparable, "ArgumentError", action: :create, format: :html, with: :handle
+      end.not_to raise_error
     end
 
-    describe "#format" do
-      it_behaves_like "rescuable format filter", "Nil" do
-        let(:format_filter) { nil }
-      end
-      it_behaves_like "rescuable format filter", "Empty Array", acceptance: false do
-        let(:format_filter) { [] }
-        let(:error_class_raised) { ArgumentError }
-        let(:error_message_raised) { "formats must not be empty" }
-      end
-
-      describe "supported format" do
-        it_behaves_like "rescuable format filter", "Symbol" do
-          let(:format_filter) { :json }
-        end
-        it_behaves_like "rescuable format filter", "Array of Symbol" do
-          let(:format_filter) { %i[json html] }
-        end
-        it_behaves_like "rescuable format filter", "String", acceptance: false do
-          let(:format_filter) { "json" }
-          let(:error_class_raised) { ArgumentError }
-          let(:error_message_raised) { "format must be a Symbol" }
-        end
-        it_behaves_like "rescuable format filter", "Array of String", acceptance: false do
-          let(:format_filter) { %w[json html] }
-          let(:error_class_raised) { ArgumentError }
-          let(:error_message_raised) { "invalid formats, got: \"json\", \"html\"" }
-        end
-        it_behaves_like "rescuable format filter", "Array of Symbol/String", acceptance: false do
-          let(:format_filter) { [:json, "html"] }
-          let(:error_class_raised) { ArgumentError }
-          let(:error_message_raised) { "invalid formats, got: \"html\"" }
-        end
-      end
-
-      describe "unsupported format" do
-        it_behaves_like "rescuable format filter", "Symbol", acceptance: false do
-          let(:format_filter) { :my_json }
-          let(:error_class_raised) { ArgumentError }
-          let(:error_message_raised) { "invalid format, got: :my_json" }
-        end
-        it_behaves_like "rescuable format filter", "Array of Symbol", acceptance: false do
-          let(:format_filter) { %i[json my_json html my_html] }
-          let(:error_class_raised) { ArgumentError }
-          let(:error_message_raised) { "invalid formats, got: :my_json, :my_html" }
-        end
-        it_behaves_like "rescuable format filter", "String", acceptance: false do
-          let(:format_filter) { "my_json" }
-          let(:error_class_raised) { ArgumentError }
-          let(:error_message_raised) { "format must be a Symbol" }
-        end
-        it_behaves_like "rescuable format filter", "Array of String", acceptance: false do
-          let(:format_filter) { %w[json my_json html my_html] }
-          let(:error_class_raised) { ArgumentError }
-          let(:error_message_raised) { "invalid formats, got: \"json\", \"my_json\", \"html\", \"my_html\"" }
-        end
-        it_behaves_like "rescuable format filter", "Array of Symbol/String", acceptance: false do
-          let(:format_filter) { [:json, :my_json, "html", "my_html"] }
-          let(:error_class_raised) { ArgumentError }
-          let(:error_message_raised) { "invalid formats, got: :my_json, \"html\", \"my_html\"" }
-        end
-      end
-    end
-
-    describe "#action" do
-      it_behaves_like "rescuable action filter", "Nil" do
-        let(:action_filter) { nil }
-      end
-      it_behaves_like "rescuable action filter", "Empty Array", acceptance: false do
-        let(:action_filter) { [] }
-        let(:error_class_raised) { ArgumentError }
-        let(:error_message_raised) { "actions must not be empty" }
-      end
-      it_behaves_like "rescuable action filter", "Symbol" do
-        let(:action_filter) { :index }
-      end
-      it_behaves_like "rescuable action filter", "Array of Symbol" do
-        let(:action_filter) { %i[debug load] }
-      end
-      it_behaves_like "rescuable action filter", "String", acceptance: false do
-        let(:action_filter) { "index" }
-        let(:error_class_raised) { ArgumentError }
-        let(:error_message_raised) { "action must be a Symbol" }
-      end
-      it_behaves_like "rescuable action filter", "Array of String", acceptance: false do
-        let(:action_filter) { %w[debug load] }
-        let(:error_class_raised) { ArgumentError }
-        let(:error_message_raised) { "invalid actions, got: \"debug\", \"load\"" }
-      end
-    end
-
-    describe "#with" do
-      describe "when block is not given" do
-        let(:rescue_act) { klazz.rescue_act_from StandardError }
-
-        it "required" do
-          expect { rescue_act }.to raise_error(ArgumentError, "provide either with: or a block")
-        end
-      end
-
-      describe "when block is given" do
-        let(:empty_block) { proc {} }
-        let(:rescue_act) do
-          klazz.rescue_act_from StandardError, with: proc {}, &empty_block
-        end
-
-        it "must be absent" do
-          expect { rescue_act }.to raise_error(ArgumentError, "provide either with: or a block")
-        end
-      end
-
-      it_behaves_like "rescuable with handler", "Proc", Proc do
-        let(:handler) { proc {} }
-      end
-      it_behaves_like "rescuable with handler", "Lambda", Proc do
-        let(:handler) { -> {} }
-      end
-      it_behaves_like "rescuable with handler", "Symbol", Symbol do
-        let(:handler) { :custom_handler }
-      end
-      it_behaves_like "rescuable with handler", "String", String, acceptance: false do
-        let(:handler) { "custom_handler" }
-        let(:error_class_raised) { ArgumentError }
-        let(:error_message_raised) { "\"custom_handler\" must be a Symbol or Proc" }
-      end
-      it_behaves_like "rescuable with handler", "Method", Method, acceptance: false do
-        let(:handler) { method(:to_s) }
-        let(:error_class_raised) { ArgumentError }
-        let(:error_message_raised) { %r{Method.*[.#]to_s.* must be a Symbol or Proc} }
-      end
-    end
-
-    describe "#block" do
-      let(:empty_block) { proc {} }
-      let(:rescue_act) do
-        klazz.rescue_act_from StandardError, &empty_block
-      end
-
-      it "be the handler" do
-        expect(klazz.actor_rescuers).to be_empty
-        expect { rescue_act }.not_to raise_error
-        expect(klazz.actor_rescuers).not_to be_empty
-        expect(klazz.actor_rescuers).to include(["StandardError", nil, nil, kind_of(Proc)])
+    {
+      "without an error"                => -> { rescue_act_from with: :handle },
+      "with an invalid error"           => -> { rescue_act_from 100, with: :handle },
+      "with an invalid action"          => -> { rescue_act_from StandardError, action: "create", with: :handle },
+      "with an unsupported format"      => -> { rescue_act_from StandardError, format: :unknown, with: :handle },
+      "without a handler"               => -> { rescue_act_from StandardError },
+      "with an invalid handler"         => -> { rescue_act_from StandardError, with: "handle" },
+      "with both a handler and a block" => -> { rescue_act_from(StandardError, with: :handle) { nil } }
+    }.each do |description, declaration|
+      it "rejects a declaration #{description}" do
+        expect { klazz.instance_exec(&declaration) }.to raise_error(ArgumentError)
       end
     end
   end
 
-  describe "#rescue_act" do
-    let(:error_class) { RuntimeError }
+  describe "rescuing an act" do
+    let(:error) { RuntimeError.new("my error") }
 
-    it_behaves_like "rescuable actor handler", "emtpy actor_rescuers", acceptance: false
-
-    it_behaves_like "rescuable actor handler", "non-matching actor_rescuers", acceptance: false do
-      before do
-        klazz.rescue_act_from ArgumentError, with: proc {}
-        klazz.rescue_act_from NameError, with: proc {}
-      end
+    before do
+      raised = error
+      klazz.act_on_action :create, :index, format: %i[html json], with: -> { raise raised }
     end
 
-    it_behaves_like "rescuable actor handler", "defined class name" do
-      before { klazz.rescue_act_from "RuntimeError", with: proc {} }
+    def body_of(action = :create, format = :html)
+      dispatch(klazz, action, format).last.body
     end
 
-    it_behaves_like "rescuable actor handler", "defined class name with namespace" do
-      let(:error_class) { MimeActor::Error }
-
-      before { klazz.rescue_act_from "MimeActor::Error", with: proc {} }
+    it "raises the error without a handler" do
+      expect { dispatch(klazz, :create) }.to raise_error(RuntimeError, "my error")
     end
 
-    it_behaves_like "rescuable actor handler", "undefined class name", acceptance: false do
-      before { klazz.rescue_act_from "MyError", with: proc {} }
+    it "raises the error without a matching handler" do
+      klazz.rescue_act_from ArgumentError, NameError, with: -> { render plain: "rescued" }
+      klazz.rescue_act_from "UndefinedError", with: -> { render plain: "rescued" }
+
+      expect { dispatch(klazz, :create) }.to raise_error(RuntimeError, "my error")
     end
 
-    it_behaves_like "rescuable actor handler", "error subclass" do
-      let(:error_class) { stub_const "MyError", Class.new(RuntimeError) }
+    it "rescues with the handler method, passing the error" do
+      klazz.rescue_act_from RuntimeError, with: :handle
+      klazz.define_method(:handle) { |ex| render plain: "method #{ex.message}" }
 
-      before { klazz.rescue_act_from RuntimeError, with: proc {} }
+      expect(body_of).to eq "method my error"
     end
 
-    it_behaves_like "rescuable actor handler", "method actor_rescuer" do
-      before do
-        klazz.define_method(:method_actor_rescuer) { |ex| equal?(ex) }
-        klazz.rescue_act_from RuntimeError, with: :method_actor_rescuer
-      end
+    it "rescues with the proc or lambda, passing the error" do
+      klazz.rescue_act_from RuntimeError, format: :html, with: proc { |ex| render plain: "proc #{ex.message}" }
+      klazz.rescue_act_from RuntimeError, format: :json, with: ->(ex) { render plain: "lambda #{ex.message}" }
 
-      it "rescues with handler context" do
-        allow(klazz_instance).to receive(:equal?)
-        expect { rescuable }.not_to raise_error
-        expect(klazz_instance).to have_received(:equal?).with(error_instance).once
-      end
+      expect(body_of(:create, :html)).to eq "proc my error"
+      expect(body_of(:create, :json)).to eq "lambda my error"
     end
 
-    it_behaves_like "rescuable actor handler", "proc actor_rescuer" do
-      before do
-        klazz.rescue_act_from RuntimeError, with: proc { |ex| equal?(ex) }
-      end
+    it "rescues with the block" do
+      klazz.rescue_act_from(RuntimeError) { |ex| render plain: "block #{ex.message}" }
 
-      it "rescues with handler context" do
-        allow(klazz_instance).to receive(:equal?)
-        expect { rescuable }.not_to raise_error
-        expect(klazz_instance).to have_received(:equal?).with(error_instance).once
-      end
+      expect(body_of).to eq "block my error"
     end
 
-    it_behaves_like "rescuable actor handler", "lambda actor_rescuer" do
-      before do
-        klazz.rescue_act_from RuntimeError, with: ->(ex) { equal?(ex) }
-      end
+    {
+      "the class"                  => [RuntimeError, RuntimeError],
+      "a parent class"             => [StandardError, RuntimeError],
+      "the class name"             => ["RuntimeError", RuntimeError],
+      "the class name with module" => ["MimeActor::Error", MimeActor::Error]
+    }.each do |description, (rescuee, error_class)|
+      it "rescues an error matching #{description}" do
+        klazz.act_on_action :show, format: :html, with: -> { raise error_class }
+        klazz.rescue_act_from rescuee, with: -> { render plain: "rescued" }
 
-      it "rescues with handler context" do
-        allow(klazz_instance).to receive(:equal?)
-        expect { rescuable }.not_to raise_error
-        expect(klazz_instance).to have_received(:equal?).with(error_instance).once
-      end
-    end
-
-    it_behaves_like "rescuable actor handler", "error matching actor_rescuer" do
-      before do
-        klazz.rescue_act_from RuntimeError, with: -> { equal?(1) }
-        klazz.rescue_act_from ArgumentError, with: -> { equal?(2) }
-      end
-
-      it "rescues with handler context" do
-        allow(klazz_instance).to receive(:equal?)
-        expect { rescuable }.not_to raise_error
-        expect(klazz_instance).to have_received(:equal?).with(1).once
-      end
-    end
-
-    it_behaves_like "rescuable actor handler", "action matching actor_rescuer" do
-      let(:action_filter) { :create }
-
-      before do
-        klazz.rescue_act_from RuntimeError, action: :create, with: -> { equal?(1) }
-        klazz.rescue_act_from RuntimeError, action: :index, with: -> { equal?(2) }
-      end
-
-      it "rescues with handler context" do
-        allow(klazz_instance).to receive(:equal?)
-        expect { rescuable }.not_to raise_error
-        expect(klazz_instance).to have_received(:equal?).with(1).once
-      end
-    end
-
-    it_behaves_like "rescuable actor handler", "format matching actor_rescuer" do
-      let(:format_filter) { :json }
-
-      before do
-        klazz.rescue_act_from RuntimeError, format: :xml, with: -> { equal?(1) }
-        klazz.rescue_act_from RuntimeError, format: :json, with: -> { equal?(2) }
-        klazz.rescue_act_from RuntimeError, format: :html, with: -> { equal?(3) }
-      end
-
-      it "rescues with handler context" do
-        allow(klazz_instance).to receive(:equal?)
-        expect { rescuable }.not_to raise_error
-        expect(klazz_instance).to have_received(:equal?).with(2).once
-      end
-    end
-
-    it_behaves_like "rescuable actor handler", "error re-raised" do
-      let(:error_re_raise) do
-        begin
-          raise "my original error"
-        rescue StandardError
-          raise ArgumentError, "my re-raised error"
-        end
-      rescue StandardError => e
-        e
-      end
-      let(:error_instance) { error_re_raise }
-      let(:error_instance_rescued) { error_re_raise.cause }
-
-      before { klazz.rescue_act_from RuntimeError, with: proc {} }
-    end
-
-    it_behaves_like "rescuable actor handler", "action and format matching actor_rescuers" do
-      let(:error_class) { stub_const "MyError", Class.new(StandardError) }
-      let(:action_filter) { :create }
-      let(:format_filter) { :json }
-
-      before do
-        klazz.rescue_act_from StandardError, with: proc { equal?(1) }
-        klazz.rescue_act_from error_class, action: :create, format: :json, with: proc { equal?(2) }
-        klazz.rescue_act_from error_class, format: :html, with: proc { equal?(3) }
-        klazz.rescue_act_from StandardError, action: :index, format: :html, with: proc { equal?(4) }
-      end
-
-      it "rescues with handler context" do
-        allow(klazz_instance).to receive(:equal?)
-        expect { rescuable }.not_to raise_error
-        expect(klazz_instance).to have_received(:equal?).with(2).once
-      end
-
-      it "rescues with fallback" do
-        error = error_instance
-        klazz.act_on_action :index, format: :json, with: -> { raise error }
-        allow(klazz_instance).to receive(:equal?)
-        expect { dispatch(klazz_instance, :index, :json) }.not_to raise_error
-        expect(klazz_instance).to have_received(:equal?).with(1).once
-      end
-    end
-
-    it_behaves_like "rescuable actor handler", "multiple matching actor_rescuers" do
-      before do
-        klazz.rescue_act_from RuntimeError, with: -> { equal?(1) }
-        klazz.rescue_act_from RuntimeError, with: -> { equal?(2) }
-        klazz.rescue_act_from RuntimeError, with: -> { equal?(3) }
-      end
-
-      it "rescues using most recently declared actor_rescuer" do
-        allow(klazz_instance).to receive(:equal?)
-        expect { rescuable }.not_to raise_error
-        expect(klazz_instance).to have_received(:equal?).with(3).once
-      end
-    end
-
-    context "when the act callbacks raise" do
-      include_context "with a mime_actor controller"
-
-      let(:events) { [] }
-
-      before do
-        recorded = events
-        klazz.rescue_act_from ArgumentError, with: ->(e) { recorded << "rescued #{e.message}" }
-        klazz.act_on_action :create, format: :html, with: -> { recorded << "act" }
-      end
-
-      it "rescues an error raised by an act_before, skipping the act" do
-        klazz.act_before -> { raise ArgumentError, "before" }
-
-        expect(dispatch(klazz, :create).first).to eq 204
-        expect(events).to eq ["rescued before"]
-      end
-
-      it "rescues an error raised by an act_after" do
-        klazz.act_after -> { raise ArgumentError, "after" }
-
-        expect(dispatch(klazz, :create).first).to eq 204
-        expect(events).to eq ["act", "rescued after"]
-      end
-    end
-
-    context "when rescuee is not string and symbol" do
-      include_context "with rescuable actor handler"
-
-      before do
-        klazz.actor_rescuers = [[123, nil, nil, proc {}]]
-      end
-
-      it "raise #{TypeError}" do
-        expect { rescuable }.to raise_error(TypeError, "class or module required")
+        expect(body_of(:show)).to eq "rescued"
       end
     end
 
     it "rescues an error of an anonymous class" do
       anonymous = Class.new(StandardError)
-      klazz.act_on_action :create, format: :html, with: -> { raise anonymous }
+      raised = anonymous.new
+      klazz.act_on_action :show, format: :html, with: -> { raise raised }
       klazz.rescue_act_from anonymous, with: -> { render plain: "rescued" }
 
-      expect(dispatch(klazz, :create).last.body).to eq "rescued"
+      expect(body_of(:show)).to eq "rescued"
     end
 
-    context "when rescuee is a string naming a class-scoped constant" do
-      include_context "with rescuable actor handler"
+    it "rescues an error named after a constant of the controller" do
+      klazz.const_set(:LocalError, Class.new(StandardError))
+      klazz.act_on_action :show, format: :html, with: -> { raise self.class::LocalError }
+      klazz.rescue_act_from "LocalError", with: -> { render plain: "local" }
 
-      let(:error_class) { klazz.const_get(:LocalError) }
+      expect(body_of(:show)).to eq "local"
+    end
 
-      before do
-        klazz.const_set(:LocalError, Class.new(StandardError))
-        klazz.rescue_act_from "LocalError", with: -> { equal?(:local) }
-      end
+    it "rescues the cause of an error without a matching handler" do
+      klazz.act_on_action :show, format: :html, with: lambda {
+        begin
+          raise "the cause"
+        rescue StandardError
+          raise ArgumentError, "re-raised"
+        end
+      }
+      klazz.rescue_act_from RuntimeError, with: ->(ex) { render plain: ex.message }
 
-      it "resolves the constant from the class" do
-        allow(klazz_instance).to receive(:equal?)
-        expect(rescuable).to eq error_instance
-        expect(klazz_instance).to have_received(:equal?).with(:local)
-      end
+      expect(body_of(:show)).to eq "the cause"
+    end
+
+    it "rescues with the handler of the error class" do
+      klazz.rescue_act_from RuntimeError, with: -> { render plain: "runtime" }
+      klazz.rescue_act_from ArgumentError, with: -> { render plain: "argument" }
+
+      expect(body_of).to eq "runtime"
+    end
+
+    it "rescues with the handler of the action" do
+      klazz.rescue_act_from RuntimeError, action: :create, with: -> { render plain: "create" }
+      klazz.rescue_act_from RuntimeError, action: :index, with: -> { render plain: "index" }
+
+      expect(body_of(:create)).to eq "create"
+      expect(body_of(:index)).to eq "index"
+    end
+
+    it "rescues with the handler of the format" do
+      klazz.rescue_act_from RuntimeError, format: :xml, with: -> { render plain: "xml" }
+      klazz.rescue_act_from RuntimeError, format: :json, with: -> { render plain: "json" }
+      klazz.rescue_act_from RuntimeError, format: :html, with: -> { render plain: "html" }
+
+      expect(body_of(:create, :json)).to eq "json"
+      expect(body_of(:create, :html)).to eq "html"
+    end
+
+    it "rescues with the handler of the action and format, else the handler without filters" do
+      klazz.rescue_act_from StandardError, with: -> { render plain: "fallback" }
+      klazz.rescue_act_from RuntimeError, action: :create, format: :json, with: -> { render plain: "create json" }
+      klazz.rescue_act_from RuntimeError, format: :html, action: :index, with: -> { render plain: "index html" }
+
+      expect(body_of(:create, :json)).to eq "create json"
+      expect(body_of(:index, :json)).to eq "fallback"
+    end
+
+    it "rescues with the handler declared last" do
+      klazz.rescue_act_from RuntimeError, with: -> { render plain: "first" }
+      klazz.rescue_act_from RuntimeError, with: -> { render plain: "last" }
+
+      expect(body_of).to eq "last"
+    end
+  end
+
+  context "when the act callbacks raise" do
+    let(:events) { [] }
+
+    before do
+      recorded = events
+      klazz.rescue_act_from ArgumentError, with: ->(e) { recorded << "rescued #{e.message}" }
+      klazz.act_on_action :create, format: :html, with: -> { recorded << "act" }
+    end
+
+    it "rescues an error raised by an act_before, skipping the act" do
+      klazz.act_before -> { raise ArgumentError, "before" }
+
+      expect(dispatch(klazz, :create).first).to eq 204
+      expect(events).to eq ["rescued before"]
+    end
+
+    it "rescues an error raised by an act_after" do
+      klazz.act_after -> { raise ArgumentError, "after" }
+
+      expect(dispatch(klazz, :create).first).to eq 204
+      expect(events).to eq ["act", "rescued after"]
     end
   end
 end

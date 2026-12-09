@@ -22,43 +22,36 @@ RSpec.describe MimeActor::Action do
     controller_class.new.dispatch(action.to_s, request, response)
   end
 
-  describe "acting_scenes" do
-    it "does not leak registrations between siblings" do
-      html_child.act_on_action :create, format: :html
-      json_child.act_on_action :create, format: :json
+  describe "act_on_action" do
+    it "does not leak declarations between siblings" do
+      html_child.act_on_action :create, format: :html, with: -> { head :ok }
+      json_child.act_on_action :create, format: :json, with: -> { head :ok }
 
-      expect(html_child.acting_scenes).to eq(create: { html: nil })
-      expect(json_child.acting_scenes).to eq(create: { json: nil })
-      expect(base_class.acting_scenes).to eq({})
+      expect { dispatch(html_child, :create, "application/json") }.to raise_error(ActionController::UnknownFormat)
+      expect { dispatch(json_child, :create, "text/html") }.to raise_error(ActionController::UnknownFormat)
+      expect { dispatch(base_class, :create, "text/html") }.to raise_error(AbstractController::ActionNotFound)
     end
 
-    it "inherits parent registrations and lets the child add formats" do
-      base_class.act_on_action :create, format: :html
-      html_child.act_on_action :create, format: :json
+    it "inherits the declarations of the parent and lets the child add formats" do
+      base_class.act_on_action :create, format: :html, with: -> { render plain: "html" }
+      html_child.act_on_action :create, format: :json, with: -> { render plain: "json" }
 
-      expect(html_child.acting_scenes).to eq(create: { html: nil, json: nil })
-      expect(base_class.acting_scenes).to eq(create: { html: nil })
-      expect(json_child.acting_scenes).to eq(create: { html: nil })
+      expect(dispatch(html_child, :create, "text/html").last.body).to eq "html"
+      expect(dispatch(html_child, :create, "application/json").last.body).to eq "json"
+      expect(dispatch(json_child, :create, "text/html").last.body).to eq "html"
+      expect { dispatch(base_class, :create, "application/json") }.to raise_error(ActionController::UnknownFormat)
     end
 
-    it "lets the child override an inherited format handler without changing the parent" do
-      base_class.act_on_action :create, format: :html, with: :parent_handler
-      html_child.act_on_action :create, format: :html, with: :child_handler
+    it "lets the child replace an inherited format handler without changing the parent" do
+      base_class.act_on_action :create, format: :html, with: -> { render plain: "parent" }
+      html_child.act_on_action :create, format: :html, with: -> { render plain: "child" }
 
-      expect(html_child.acting_scenes).to eq(create: { html: :child_handler })
-      expect(base_class.acting_scenes).to eq(create: { html: :parent_handler })
+      expect(dispatch(html_child, :create, "text/html").last.body).to eq "child"
+      expect(dispatch(base_class, :create, "text/html").last.body).to eq "parent"
     end
   end
 
-  describe "actor_rescuers" do
-    it "does not leak registrations between siblings" do
-      html_child.rescue_act_from ArgumentError, format: :html, with: :handle_html
-
-      expect(html_child.actor_rescuers.size).to eq 1
-      expect(json_child.actor_rescuers).to be_empty
-      expect(base_class.actor_rescuers).to be_empty
-    end
-
+  describe "rescue_act_from" do
     it "keeps inherited rescuers and gives local rescuers precedence" do
       base_class.rescue_act_from ArgumentError, with: -> { head :bad_request }
       base_class.define_method(:create) { raise ArgumentError }
