@@ -14,6 +14,10 @@ All notable changes to this project will be documented in this file. See [conven
 
 - correct the metal, api and rescue examples, document the act event - ([3483ef5](https://github.com/ryancyq/mime_actor/commit/3483ef504dab885e03cef3778156815f2b386dcd)) - Ryan Chang
 
+### Tests
+
+- assert behaviour through requests rather than internals ([#124](https://github.com/ryancyq/mime_actor/issues/124)) - ([1c81ab8](https://github.com/ryancyq/mime_actor/commit/1c81ab8550d5f76fd7bc625864cb551669bb7af4)) - Ryan Chang
+
 ---
 ## [1.1.0](https://github.com/ryancyq/mime_actor/compare/v1.0.1..v1.1.0) - 2026-12-05
 
