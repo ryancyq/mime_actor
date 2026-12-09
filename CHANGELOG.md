@@ -9,6 +9,10 @@ All notable changes to this project will be documented in this file. See [conven
 
 - bump every locked mime_actor version in a lockfile - ([b7d1649](https://github.com/ryancyq/mime_actor/commit/b7d1649fd2ddc497103541e9d676ebbaa9297d1f)) - Ryan Chang
 
+### Documentation
+
+- correct the metal, api and rescue examples, document the act event - ([3483ef5](https://github.com/ryancyq/mime_actor/commit/3483ef504dab885e03cef3778156815f2b386dcd)) - Ryan Chang
+
 ---
 ## [1.1.0](https://github.com/ryancyq/mime_actor/compare/v1.0.1..v1.1.0) - 2026-12-05
 
