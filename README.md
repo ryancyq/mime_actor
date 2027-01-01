@@ -114,6 +114,15 @@ The above is equivalent to the following:
   end
 ```
 
+Both `action:` and `format:` accept a single `if:` or `unless:` condition.
+Use a symbol or a list of symbols. A plain value is shorthand for `if:`.
+When both filters are present, the callback runs only if both match.
+
+```rb
+  act_before :load_events, action: { if: :index }
+  act_before :load_event, action: { unless: :index }, format: { unless: %i[xml json] }
+```
+
 #### Tagging logs with the Action + MIME type
 ```rb
   act_around :tag_act_logs
