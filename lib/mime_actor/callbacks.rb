@@ -13,20 +13,44 @@ module MimeActor
     attr_reader :actions, :formats
 
     def initialize(actions, formats)
-      @actions = actions && Array(actions).to_set(&:to_sym)
-      @formats = formats && Array(formats).to_set(&:to_sym)
+      @actions, @exclude_actions = build_filter(actions, :action_or_actions)
+      @formats, @exclude_formats = build_filter(formats, :format_or_formats)
     end
 
     def match?(controller)
-      matched = true
-      matched &= actions.include?(controller.send(:act_action)) unless actions.nil?
-      matched &= formats.include?(controller.send(:act_format)) unless formats.nil?
-      matched
+      matches?(actions, @exclude_actions) { controller.send(:act_action) } &&
+        matches?(formats, @exclude_formats) { controller.send(:act_format) }
     end
 
     alias after  match?
     alias before match?
     alias around match?
+
+    private
+
+    def build_filter(filter, rule)
+      return if filter.nil?
+
+      mode = :if
+      if filter.is_a?(Hash)
+        mode, values = filter.first
+        unless filter.size == 1 && %i[if unless].include?(mode)
+          raise ArgumentError, "expected a single :if or :unless filter"
+        end
+
+        filter = values
+      end
+
+      Validator.validate!(rule, filter)
+      [Array(filter).to_set(&:to_sym), mode == :unless]
+    end
+
+    def matches?(values, exclude)
+      return true if values.nil?
+
+      included = values.include?(yield)
+      exclude ? !included : included
+    end
   end
 
   # # MimeActor Callbacks
@@ -129,7 +153,6 @@ module MimeActor
       %i[before after around].each do |kind|
         { append: false, prepend: true }.each do |type, prepend|
           define_method(:"#{type}_act_#{kind}") do |*callbacks, action: nil, format: nil, &block|
-            validate_callback_options!(action, format)
             configure_callbacks(callbacks, action, format, block) do |callback, options|
               set_callback(:act, kind, callback, options.merge!(prepend: prepend))
             end
@@ -148,11 +171,6 @@ module MimeActor
         callbacks.each do |callback|
           yield callback, options
         end
-      end
-
-      def validate_callback_options!(action, format)
-        Validator.validate!(:action_or_actions, action) unless action.nil?
-        Validator.validate!(:format_or_formats, format) unless format.nil?
       end
     end
   end

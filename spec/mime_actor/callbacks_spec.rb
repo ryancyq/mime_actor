@@ -15,6 +15,17 @@ RSpec.describe MimeActor::Callbacks do
     it "rejects an unsupported format filter" do
       expect { klazz.act_after :callback, format: :unknown }.to raise_error(ArgumentError)
     end
+
+    [{}, { except: :show }, { if: :show, unless: :create }, { unless: nil }, { if: [] },
+     { unless: ["show"] }].each do |filter|
+      it "rejects action: #{filter.inspect}" do
+        expect { klazz.act_before :callback, action: filter }.to raise_error(ArgumentError)
+      end
+    end
+
+    it "validates excluded formats at registration" do
+      expect { klazz.act_around :callback, format: { unless: %i[html unknown] } }.to raise_error(ArgumentError)
+    end
   end
 
   describe "act callbacks sequence" do
@@ -68,6 +79,39 @@ RSpec.describe MimeActor::Callbacks do
           my_act_after_two
           my_act_after_one
         ]
+      end
+    end
+
+    context "with conditional action and format filters" do
+      let(:before_callbacks) do
+        declare :before, :only_create, action: { if: :create }
+        declare :before, :except_create, action: { unless: :create }
+      end
+      let(:around_callbacks) do
+        declare :around, :wrap, action: %i[create show], format: { if: %i[html json] }
+      end
+      let(:after_callbacks) do
+        declare :after, :finish, action: { unless: %i[show edit] }, format: { unless: :json }
+      end
+
+      it "runs matching callbacks in order" do
+        dispatch(klazz_instance, :create, :html)
+        expect(sequence).to eq %i[only_create wrap finish]
+      end
+
+      it "excludes an action even if the format matches" do
+        dispatch(klazz_instance, :show, :html)
+        expect(sequence).to eq %i[except_create wrap]
+      end
+
+      it "excludes a format even if the action matches" do
+        dispatch(klazz_instance, :create, :json)
+        expect(sequence).to eq %i[only_create wrap]
+      end
+
+      it "skips the wrapper for other formats" do
+        dispatch(klazz_instance, :create, :xml)
+        expect(sequence).to eq %i[only_create finish]
       end
     end
 
